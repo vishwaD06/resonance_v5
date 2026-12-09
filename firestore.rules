@@ -1,0 +1,564 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'vishwajeetdaspute@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'status', 'sessionMinAuthTime', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'status', 'sessionMinAuthTime', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.role in ['member', 'admin']
+        && data.status in ['active', 'paused']
+        && data.sessionMinAuthTime is int && data.sessionMinAuthTime >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserSession(data, userId, sessionId) {
+      return data.keys().hasAll(['sessionId', 'userId', 'deviceLabel', 'persistenceMode', 'issuedAuthTime', 'revoked', 'createdAt', 'lastActiveAt'])
+        && data.keys().hasOnly(['sessionId', 'userId', 'deviceLabel', 'persistenceMode', 'issuedAuthTime', 'revoked', 'createdAt', 'lastActiveAt'])
+        && data.sessionId is string && data.sessionId == sessionId && isValidId(data.sessionId)
+        && data.userId is string && data.userId == userId && isValidId(data.userId)
+        && data.deviceLabel is string && data.deviceLabel.size() >= 1 && data.deviceLabel.size() <= 120
+        && data.persistenceMode in ['local', 'session']
+        && data.issuedAuthTime is int && data.issuedAuthTime >= 0
+        && data.revoked is bool
+        && data.createdAt is timestamp
+        && data.lastActiveAt is timestamp;
+    }
+
+    function isValidInterviewTurn(data, userId) {
+      return data.keys().hasAll(['userId', 'turnIndex', 'role', 'content', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'turnIndex', 'role', 'content', 'createdAt'])
+        && data.userId is string && data.userId == userId && isValidId(data.userId)
+        && data.turnIndex is int && data.turnIndex >= 0 && data.turnIndex <= 100
+        && data.role in ['user', 'assistant']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 4000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMatchProfile(data, userId) {
+      return data.keys().hasAll(['userId', 'firstName', 'age', 'gender', 'city', 'occupation', 'bioSummary', 'communicationStyle', 'lifestyleRhythm', 'relationshipIntent', 'coreValues', 'embedding', 'interviewCompleted', 'activeForMatching', 'isStarterPool', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'firstName', 'age', 'gender', 'city', 'occupation', 'bioSummary', 'communicationStyle', 'lifestyleRhythm', 'relationshipIntent', 'coreValues', 'embedding', 'interviewCompleted', 'activeForMatching', 'isStarterPool', 'createdAt', 'updatedAt'])
+        && data.userId is string && data.userId == userId && isValidId(data.userId)
+        && data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 40
+        && data.age is int && data.age >= 18 && data.age <= 99
+        && data.gender in ['woman', 'man', 'non-binary']
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 80
+        && data.occupation is string && data.occupation.size() <= 80
+        && data.bioSummary is string && data.bioSummary.size() <= 1200
+        && data.communicationStyle is string && data.communicationStyle.size() <= 400
+        && data.lifestyleRhythm is string && data.lifestyleRhythm.size() <= 400
+        && data.relationshipIntent in ['long-term', 'marriage', 'life-partner', 'open-intentional']
+        && data.coreValues is list && data.coreValues.size() <= 10
+        && (data.coreValues.size() == 0 || data.coreValues[0] is string)
+        && data.embedding is list && data.embedding.size() <= 4096
+        && (data.embedding.size() == 0 || data.embedding[0] is number)
+        && data.interviewCompleted is bool
+        && data.activeForMatching is bool
+        && data.isStarterPool is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMatchPreferences(data, userId) {
+      return data.keys().hasAll(['userId', 'minAge', 'maxAge', 'preferredGenders', 'maxDistanceKm', 'relationshipIntent', 'dealbreakers', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'minAge', 'maxAge', 'preferredGenders', 'maxDistanceKm', 'relationshipIntent', 'dealbreakers', 'updatedAt'])
+        && data.userId is string && data.userId == userId && isValidId(data.userId)
+        && data.minAge is int && data.minAge >= 18 && data.minAge <= 99
+        && data.maxAge is int && data.maxAge >= data.minAge && data.maxAge <= 99
+        && data.preferredGenders is list && data.preferredGenders.size() >= 1 && data.preferredGenders.size() <= 3
+        && data.preferredGenders[0] is string
+        && data.maxDistanceKm is int && data.maxDistanceKm >= 5 && data.maxDistanceKm <= 5000
+        && data.relationshipIntent in ['long-term', 'marriage', 'life-partner', 'open-intentional']
+        && data.dealbreakers is list && data.dealbreakers.size() <= 10
+        && (data.dealbreakers.size() == 0 || data.dealbreakers[0] is string)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPartnerSnapshot(snap) {
+      return snap is map
+        && snap.keys().hasAll(['firstName', 'age', 'city', 'occupation', 'bioSummary', 'coreValues'])
+        && snap.keys().hasOnly(['firstName', 'age', 'city', 'occupation', 'bioSummary', 'coreValues'])
+        && snap.firstName is string && snap.firstName.size() <= 40
+        && snap.age is int && snap.age >= 18 && snap.age <= 99
+        && snap.city is string && snap.city.size() <= 80
+        && snap.occupation is string && snap.occupation.size() <= 80
+        && snap.bioSummary is string && snap.bioSummary.size() <= 1200
+        && snap.coreValues is list && snap.coreValues.size() <= 10;
+    }
+
+    function isValidCuratedMatch(data) {
+      return data.keys().hasAll(['userAId', 'userBId', 'participants', 'partnerSnapshotA', 'partnerSnapshotB', 'similarityScore', 'rationale', 'highlights', 'aAccepted', 'bAccepted', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userAId', 'userBId', 'participants', 'partnerSnapshotA', 'partnerSnapshotB', 'similarityScore', 'rationale', 'highlights', 'aAccepted', 'bAccepted', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.userAId)
+        && isValidId(data.userBId)
+        && data.userAId != data.userBId
+        && data.participants is list && data.participants.size() == 2
+        && data.participants[0] == data.userAId
+        && data.participants[1] == data.userBId
+        && isValidPartnerSnapshot(data.partnerSnapshotA)
+        && isValidPartnerSnapshot(data.partnerSnapshotB)
+        && data.similarityScore is number && data.similarityScore >= -1 && data.similarityScore <= 1
+        && data.rationale is string && data.rationale.size() >= 1 && data.rationale.size() <= 1500
+        && data.highlights is list && data.highlights.size() <= 6
+        && (data.highlights.size() == 0 || data.highlights[0] is string)
+        && data.aAccepted is bool
+        && data.bAccepted is bool
+        && data.status in ['pending', 'a_accepted', 'b_accepted', 'mutual', 'passed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, matchId) {
+      return data.keys().hasAll(['matchId', 'senderId', 'participants', 'body', 'createdAt'])
+        && data.keys().hasOnly(['matchId', 'senderId', 'participants', 'body', 'createdAt'])
+        && data.matchId == matchId && isValidId(data.matchId)
+        && data.senderId == request.auth.uid && isValidId(data.senderId)
+        && data.participants is list && data.participants.size() == 2
+        && request.auth.uid in data.participants
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 2000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidConciergeRequest(data) {
+      return data.keys().hasAll(['matchId', 'requesterId', 'participants', 'neighborhood', 'vibe', 'availability', 'proposedVenue', 'proposedTime', 'conciergeNote', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['matchId', 'requesterId', 'participants', 'neighborhood', 'vibe', 'availability', 'proposedVenue', 'proposedTime', 'conciergeNote', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.matchId)
+        && isValidId(data.requesterId)
+        && data.participants is list && data.participants.size() == 2
+        && data.neighborhood is string && data.neighborhood.size() >= 1 && data.neighborhood.size() <= 100
+        && data.vibe is string && data.vibe.size() >= 1 && data.vibe.size() <= 120
+        && data.availability is string && data.availability.size() >= 1 && data.availability.size() <= 240
+        && data.proposedVenue is string && data.proposedVenue.size() <= 200
+        && data.proposedTime is string && data.proposedTime.size() <= 120
+        && data.conciergeNote is string && data.conciergeNote.size() <= 500
+        && data.status in ['requested', 'proposed', 'confirmed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInteractionLog(data) {
+      return data.keys().hasAll(['matchId', 'userId', 'eventType', 'rating', 'notes', 'createdAt'])
+        && data.keys().hasOnly(['matchId', 'userId', 'eventType', 'rating', 'notes', 'createdAt'])
+        && isValidId(data.matchId)
+        && isValidId(data.userId) && data.userId == request.auth.uid
+        && data.eventType in ['accept', 'pass', 'first_message', 'date_feedback']
+        && data.rating is int && data.rating >= 0 && data.rating <= 5
+        && data.notes is string && data.notes.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWaitlistEntry(data) {
+      return data.keys().hasAll(['name', 'email', 'city', 'createdAt'])
+        && data.keys().hasOnly(['name', 'email', 'city', 'createdAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCommunityCircle(data, circleId) {
+      return data.keys().hasAll(['circleId', 'creatorId', 'creatorName', 'title', 'category', 'activityFormat', 'city', 'scheduleNote', 'description', 'memberCount', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['circleId', 'creatorId', 'creatorName', 'title', 'category', 'activityFormat', 'city', 'scheduleNote', 'description', 'memberCount', 'status', 'createdAt', 'updatedAt'])
+        && data.circleId is string && data.circleId == circleId && isValidId(data.circleId)
+        && data.creatorId is string && isValidId(data.creatorId)
+        && data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 40
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 80
+        && data.category in ['sports', 'reading', 'games', 'talk', 'arts']
+        && data.activityFormat in ['play', 'meetup', 'discussion']
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 80
+        && data.scheduleNote is string && data.scheduleNote.size() <= 120
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 600
+        && data.memberCount is int && data.memberCount >= 0 && data.memberCount <= 5000
+        && data.status in ['open', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommunityMember(data, circleId, userId) {
+      return data.keys().hasAll(['circleId', 'userId', 'firstName', 'city', 'note', 'joinedAt'])
+        && data.keys().hasOnly(['circleId', 'userId', 'firstName', 'city', 'note', 'joinedAt'])
+        && data.circleId is string && data.circleId == circleId && isValidId(data.circleId)
+        && data.userId is string && data.userId == userId && isValidId(data.userId)
+        && data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 40
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 80
+        && data.note is string && data.note.size() <= 160
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidCommunityMessage(data, circleId) {
+      return data.keys().hasAll(['circleId', 'senderId', 'senderName', 'body', 'kind', 'createdAt'])
+        && data.keys().hasOnly(['circleId', 'senderId', 'senderName', 'body', 'kind', 'createdAt'])
+        && data.circleId is string && data.circleId == circleId && isValidId(data.circleId)
+        && data.senderId is string && data.senderId == request.auth.uid && isValidId(data.senderId)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 40
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1200
+        && data.kind in ['chat', 'activity_ping']
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Connection Test Health Doc
+    // -------------------------------------------------------------------------
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // -------------------------------------------------------------------------
+    // Waitlist Collection
+    // -------------------------------------------------------------------------
+    match /waitlist/{entryId} {
+      allow get: if isValidId(entryId) && isAdmin();
+      allow list: if isBootstrapAdmin();
+      allow create: if isValidId(entryId)
+        && isValidWaitlistEntry(incoming())
+        && incoming().createdAt == request.time;
+    }
+
+    // -------------------------------------------------------------------------
+    // Private User Accounts (PII Isolated) & Sessions & Interview Transcripts
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrapAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'member' || isBootstrapAdmin());
+      allow update: if isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'status', 'sessionMinAuthTime', 'updatedAt']))
+          || (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'updatedAt']))
+        );
+
+      match /sessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidUserSession(incoming(), userId, sessionId)
+          && incoming().createdAt == request.time
+          && incoming().lastActiveAt == request.time;
+        allow update: if isValidId(userId) && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidUserSession(incoming(), userId, sessionId)
+          && incoming().sessionId == existing().sessionId
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().lastActiveAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['revoked', 'lastActiveAt']);
+        allow delete: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+      }
+
+      match /interviewTurns/{turnId} {
+        allow get: if isValidId(userId) && isValidId(turnId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(turnId)
+          && isVerifiedOwner(userId)
+          && isValidInterviewTurn(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(turnId) && isVerifiedOwner(userId);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Non-PII Match Profiles
+    // -------------------------------------------------------------------------
+    match /profiles/{userId} {
+      allow get: if isValidId(userId) && (
+        isOwner(userId)
+        || isAdmin()
+        || (isVerifiedUser() && existing().interviewCompleted == true && existing().activeForMatching == true)
+      );
+      allow list: if (isVerifiedUser() && resource.data.interviewCompleted == true && resource.data.activeForMatching == true)
+        || isBootstrapAdmin();
+      allow create: if isValidId(userId)
+        && isValidMatchProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isVerifiedOwner(userId)
+        && incoming().isStarterPool == false;
+      allow update: if isValidId(userId)
+        && isValidMatchProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isVerifiedOwner(userId)
+            && incoming().isStarterPool == existing().isStarterPool
+            && incoming().diff(existing()).affectedKeys().hasOnly(['firstName', 'age', 'gender', 'city', 'occupation', 'bioSummary', 'communicationStyle', 'lifestyleRhythm', 'relationshipIntent', 'coreValues', 'embedding', 'interviewCompleted', 'activeForMatching', 'updatedAt']))
+          || isAdmin()
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // Private Preferences (Hard Filters)
+    // -------------------------------------------------------------------------
+    match /preferences/{userId} {
+      allow get: if isValidId(userId) && (isVerifiedOwner(userId) || isAdmin());
+      allow list: if isBootstrapAdmin();
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidMatchPreferences(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidMatchPreferences(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['minAge', 'maxAge', 'preferredGenders', 'maxDistanceKm', 'relationshipIntent', 'dealbreakers', 'updatedAt']);
+    }
+
+    // -------------------------------------------------------------------------
+    // Curated Matches & Mutual Subcollection Chat
+    // -------------------------------------------------------------------------
+    match /matches/{matchId} {
+      allow get: if isValidId(matchId) && isVerifiedUser()
+        && (request.auth.uid in existing().participants || isAdmin());
+      allow list: if isVerifiedUser()
+        && (request.auth.uid in resource.data.participants || isBootstrapAdmin());
+      allow create: if isValidId(matchId)
+        && isVerifiedUser()
+        && isValidCuratedMatch(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (request.auth.uid == incoming().userAId || isAdmin())
+        && exists(/databases/$(database)/documents/profiles/$(incoming().userAId))
+        && exists(/databases/$(database)/documents/profiles/$(incoming().userBId));
+      allow update: if isValidId(matchId)
+        && isVerifiedUser()
+        && isValidCuratedMatch(incoming())
+        && incoming().userAId == existing().userAId
+        && incoming().userBId == existing().userBId
+        && incoming().participants == existing().participants
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['aAccepted', 'bAccepted', 'status', 'updatedAt']))
+          || (existing().status != 'passed'
+            && request.auth.uid == existing().userAId
+            && incoming().bAccepted == existing().bAccepted
+            && (incoming().status in ['a_accepted', 'passed'] || (incoming().status == 'mutual' && existing().bAccepted == true))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['aAccepted', 'status', 'updatedAt']))
+          || (existing().status != 'passed'
+            && request.auth.uid == existing().userBId
+            && incoming().aAccepted == existing().aAccepted
+            && (incoming().status in ['b_accepted', 'passed'] || (incoming().status == 'mutual' && existing().aAccepted == true))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['bAccepted', 'status', 'updatedAt']))
+        );
+
+      match /messages/{messageId} {
+        allow get: if isValidId(matchId) && isValidId(messageId) && isVerifiedUser()
+          && (request.auth.uid in existing().participants || isAdmin());
+        allow list: if isVerifiedUser()
+          && (request.auth.uid in resource.data.participants || isBootstrapAdmin());
+        allow create: if isValidId(matchId) && isValidId(messageId)
+          && isVerifiedUser()
+          && isValidChatMessage(incoming(), matchId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/matches/$(matchId))
+          && get(/databases/$(database)/documents/matches/$(matchId)).data.status == 'mutual'
+          && request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participants
+          && incoming().participants == get(/databases/$(database)/documents/matches/$(matchId)).data.participants;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Date Concierge Requests
+    // -------------------------------------------------------------------------
+    match /conciergeRequests/{requestId} {
+      allow get: if isValidId(requestId) && isVerifiedUser()
+        && (request.auth.uid in existing().participants || isAdmin());
+      allow list: if isVerifiedUser()
+        && (request.auth.uid in resource.data.participants || isBootstrapAdmin());
+      allow create: if isValidId(requestId)
+        && isVerifiedUser()
+        && isValidConciergeRequest(incoming())
+        && incoming().requesterId == request.auth.uid
+        && request.auth.uid in incoming().participants
+        && incoming().status == 'requested'
+        && incoming().proposedVenue == ''
+        && incoming().proposedTime == ''
+        && incoming().conciergeNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/matches/$(incoming().matchId))
+        && get(/databases/$(database)/documents/matches/$(incoming().matchId)).data.status == 'mutual';
+      allow update: if isValidId(requestId)
+        && isVerifiedUser()
+        && isValidConciergeRequest(incoming())
+        && incoming().matchId == existing().matchId
+        && incoming().requesterId == existing().requesterId
+        && incoming().participants == existing().participants
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (request.auth.uid in existing().participants
+            && existing().status == 'proposed'
+            && incoming().status == 'confirmed'
+            && incoming().proposedVenue == existing().proposedVenue
+            && incoming().proposedTime == existing().proposedTime
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // Interactions & Feedback Loop Logs
+    // -------------------------------------------------------------------------
+    match /interactions/{interactionId} {
+      allow get: if isValidId(interactionId) && isVerifiedUser()
+        && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser()
+        && (resource.data.userId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isValidId(interactionId)
+        && isVerifiedUser()
+        && isValidInteractionLog(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/matches/$(incoming().matchId));
+    }
+
+    // -------------------------------------------------------------------------
+    // Community Circles (Shared-Interest Play, Reading, Sports & Hangouts)
+    // -------------------------------------------------------------------------
+    match /communityCircles/{circleId} {
+      allow get: if isValidId(circleId) && isVerifiedUser()
+        && (existing().status == 'open' || existing().creatorId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser()
+        && (resource.data.status == 'open' || resource.data.creatorId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isValidId(circleId)
+        && isVerifiedUser()
+        && isValidCommunityCircle(incoming(), circleId)
+        && incoming().creatorId == request.auth.uid
+        && incoming().memberCount == 1
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/communityCircles/$(circleId)/members/$(request.auth.uid));
+      allow update: if isValidId(circleId)
+        && isVerifiedUser()
+        && isValidCommunityCircle(incoming(), circleId)
+        && incoming().circleId == existing().circleId
+        && incoming().creatorId == existing().creatorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          ((request.auth.uid == existing().creatorId || isAdmin())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'activityFormat', 'city', 'scheduleNote', 'description', 'status', 'updatedAt']))
+          || (existing().status == 'open'
+            && !exists(/databases/$(database)/documents/communityCircles/$(circleId)/members/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/communityCircles/$(circleId)/members/$(request.auth.uid))
+            && incoming().memberCount == existing().memberCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'updatedAt']))
+          || (exists(/databases/$(database)/documents/communityCircles/$(circleId)/members/$(request.auth.uid))
+            && !existsAfter(/databases/$(database)/documents/communityCircles/$(circleId)/members/$(request.auth.uid))
+            && incoming().memberCount == existing().memberCount - 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'updatedAt']))
+        );
+
+      match /members/{userId} {
+        allow get: if isValidId(circleId) && isValidId(userId) && isVerifiedUser()
+          && exists(/databases/$(database)/documents/communityCircles/$(circleId));
+        allow list: if isVerifiedUser() && resource.data.circleId == circleId;
+        allow create: if isValidId(circleId) && isValidId(userId)
+          && isVerifiedOwner(userId)
+          && isValidCommunityMember(incoming(), circleId, userId)
+          && incoming().joinedAt == request.time
+          && (
+            (exists(/databases/$(database)/documents/communityCircles/$(circleId))
+              && get(/databases/$(database)/documents/communityCircles/$(circleId)).data.status == 'open'
+              && getAfter(/databases/$(database)/documents/communityCircles/$(circleId)).data.memberCount == get(/databases/$(database)/documents/communityCircles/$(circleId)).data.memberCount + 1)
+            || (!exists(/databases/$(database)/documents/communityCircles/$(circleId))
+              && existsAfter(/databases/$(database)/documents/communityCircles/$(circleId))
+              && getAfter(/databases/$(database)/documents/communityCircles/$(circleId)).data.creatorId == request.auth.uid
+              && getAfter(/databases/$(database)/documents/communityCircles/$(circleId)).data.memberCount == 1)
+          );
+        allow update: if isValidId(circleId) && isValidId(userId)
+          && isVerifiedOwner(userId)
+          && isValidCommunityMember(incoming(), circleId, userId)
+          && incoming().circleId == existing().circleId
+          && incoming().userId == existing().userId
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['note', 'firstName', 'city']);
+        allow delete: if isValidId(circleId) && isValidId(userId)
+          && isVerifiedOwner(userId)
+          && exists(/databases/$(database)/documents/communityCircles/$(circleId))
+          && getAfter(/databases/$(database)/documents/communityCircles/$(circleId)).data.memberCount == get(/databases/$(database)/documents/communityCircles/$(circleId)).data.memberCount - 1;
+      }
+
+      match /messages/{messageId} {
+        allow get: if isValidId(circleId) && isValidId(messageId) && isVerifiedUser()
+          && (exists(/databases/$(database)/documents/communityCircles/$(circleId)/members/$(request.auth.uid)) || isAdmin());
+        allow list: if isVerifiedUser() && resource.data.circleId == circleId;
+        allow create: if isValidId(circleId) && isValidId(messageId)
+          && isVerifiedUser()
+          && isValidCommunityMessage(incoming(), circleId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/communityCircles/$(circleId))
+          && get(/databases/$(database)/documents/communityCircles/$(circleId)).data.status == 'open'
+          && exists(/databases/$(database)/documents/communityCircles/$(circleId)/members/$(request.auth.uid));
+      }
+    }
+  }
+}

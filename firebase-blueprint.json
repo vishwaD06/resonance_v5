@@ -1,0 +1,273 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account record with role, verification state, and session revocation floor.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["member", "admin"] },
+        "status": { "type": "string", "enum": ["active", "paused"] },
+        "sessionMinAuthTime": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "status", "sessionMinAuthTime", "createdAt", "updatedAt"]
+    },
+    "UserSession": {
+      "title": "UserSession",
+      "description": "Tracked authentication session for multi-device session visibility and remote revocation.",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceLabel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "persistenceMode": { "type": "string", "enum": ["local", "session"] },
+        "issuedAuthTime": { "type": "integer" },
+        "revoked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastActiveAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sessionId", "userId", "deviceLabel", "persistenceMode", "issuedAuthTime", "revoked", "createdAt", "lastActiveAt"]
+    },
+    "InterviewTurn": {
+      "title": "InterviewTurn",
+      "description": "Single conversational turn in a member's AI onboarding interview.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "turnIndex": { "type": "integer" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "turnIndex", "role", "content", "createdAt"]
+    },
+    "MatchProfile": {
+      "title": "MatchProfile",
+      "description": "Non-PII personality profile, structured AI traits, and semantic embedding vector used for matching.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "firstName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "age": { "type": "integer" },
+        "gender": { "type": "string", "enum": ["woman", "man", "non-binary"] },
+        "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "occupation": { "type": "string", "maxLength": 80 },
+        "bioSummary": { "type": "string", "maxLength": 1200 },
+        "communicationStyle": { "type": "string", "maxLength": 400 },
+        "lifestyleRhythm": { "type": "string", "maxLength": 400 },
+        "relationshipIntent": { "type": "string", "enum": ["long-term", "marriage", "life-partner", "open-intentional"] },
+        "coreValues": { "type": "array" },
+        "embedding": { "type": "array" },
+        "interviewCompleted": { "type": "boolean" },
+        "activeForMatching": { "type": "boolean" },
+        "isStarterPool": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "firstName", "age", "gender", "city", "bioSummary", "communicationStyle", "lifestyleRhythm", "relationshipIntent", "coreValues", "embedding", "interviewCompleted", "activeForMatching", "isStarterPool", "createdAt", "updatedAt"]
+    },
+    "MatchPreferences": {
+      "title": "MatchPreferences",
+      "description": "Explicit hard-filter preferences kept separate from personality traits.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "minAge": { "type": "integer" },
+        "maxAge": { "type": "integer" },
+        "preferredGenders": { "type": "array" },
+        "maxDistanceKm": { "type": "integer" },
+        "relationshipIntent": { "type": "string", "enum": ["long-term", "marriage", "life-partner", "open-intentional"] },
+        "dealbreakers": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "minAge", "maxAge", "preferredGenders", "maxDistanceKm", "relationshipIntent", "dealbreakers", "updatedAt"]
+    },
+    "CuratedMatch": {
+      "title": "CuratedMatch",
+      "description": "One curated match pairing two members with AI rationale and mutual acceptance state.",
+      "type": "object",
+      "properties": {
+        "userAId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userBId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participants": { "type": "array" },
+        "partnerSnapshotA": { "type": "object" },
+        "partnerSnapshotB": { "type": "object" },
+        "similarityScore": { "type": "number" },
+        "rationale": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "highlights": { "type": "array" },
+        "aAccepted": { "type": "boolean" },
+        "bAccepted": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "a_accepted", "b_accepted", "mutual", "passed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userAId", "userBId", "participants", "partnerSnapshotA", "partnerSnapshotB", "similarityScore", "rationale", "highlights", "aAccepted", "bAccepted", "status", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Private message within a mutual match conversation.",
+      "type": "object",
+      "properties": {
+        "matchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participants": { "type": "array" },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["matchId", "senderId", "participants", "body", "createdAt"]
+    },
+    "ConciergeRequest": {
+      "title": "ConciergeRequest",
+      "description": "Date logistics request and venue/time coordination for a mutual match.",
+      "type": "object",
+      "properties": {
+        "matchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participants": { "type": "array" },
+        "neighborhood": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "vibe": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "availability": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "proposedVenue": { "type": "string", "maxLength": 200 },
+        "proposedTime": { "type": "string", "maxLength": 120 },
+        "conciergeNote": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["requested", "proposed", "confirmed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["matchId", "requesterId", "participants", "neighborhood", "vibe", "availability", "proposedVenue", "proposedTime", "conciergeNote", "status", "createdAt", "updatedAt"]
+    },
+    "InteractionLog": {
+      "title": "InteractionLog",
+      "description": "Outcome and feedback log entry used to evaluate match quality over time.",
+      "type": "object",
+      "properties": {
+        "matchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventType": { "type": "string", "enum": ["accept", "pass", "first_message", "date_feedback"] },
+        "rating": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["matchId", "userId", "eventType", "rating", "notes", "createdAt"]
+    },
+    "WaitlistEntry": {
+      "title": "WaitlistEntry",
+      "description": "Landing page waitlist submission.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "city", "createdAt"]
+    },
+    "CommunityCircle": {
+      "title": "CommunityCircle",
+      "description": "Shared-interest non-dating community circle for sports, reading, games, or conversation.",
+      "type": "object",
+      "properties": {
+        "circleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "category": { "type": "string", "enum": ["sports", "reading", "games", "talk", "arts"] },
+        "activityFormat": { "type": "string", "enum": ["play", "meetup", "discussion"] },
+        "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "scheduleNote": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "memberCount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["open", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["circleId", "creatorId", "creatorName", "title", "category", "activityFormat", "city", "scheduleNote", "description", "memberCount", "status", "createdAt", "updatedAt"]
+    },
+    "CommunityMember": {
+      "title": "CommunityMember",
+      "description": "Membership record for a verified user inside a shared-interest community circle.",
+      "type": "object",
+      "properties": {
+        "circleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "firstName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "note": { "type": "string", "maxLength": 160 },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["circleId", "userId", "firstName", "city", "note", "joinedAt"]
+    },
+    "CommunityMessage": {
+      "title": "CommunityMessage",
+      "description": "Group conversation or activity meetup ping inside a community circle.",
+      "type": "object",
+      "properties": {
+        "circleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "kind": { "type": "string", "enum": ["chat", "activity_ping"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["circleId", "senderId", "senderName", "body", "kind", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account metadata, role, and session revocation timestamp."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/UserSession" },
+      "description": "Tracked login sessions owned by the user."
+    },
+    "/users/{userId}/interviewTurns/{turnId}": {
+      "schema": { "$ref": "#/entities/InterviewTurn" },
+      "description": "Conversational onboarding interview transcript owned by the user."
+    },
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/MatchProfile" },
+      "description": "Non-PII personality profile and vector embedding used for compatibility matching."
+    },
+    "/preferences/{userId}": {
+      "schema": { "$ref": "#/entities/MatchPreferences" },
+      "description": "Private hard-filter preferences owned by the user."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/CuratedMatch" },
+      "description": "Curated match pairs and AI rationale accessible to the two matched participants and admins."
+    },
+    "/matches/{matchId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Private chat messages inside a mutual match."
+    },
+    "/conciergeRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/ConciergeRequest" },
+      "description": "Date logistics coordination requests for mutual matches."
+    },
+    "/interactions/{interactionId}": {
+      "schema": { "$ref": "#/entities/InteractionLog" },
+      "description": "Match outcome and post-date feedback events."
+    },
+    "/waitlist/{entryId}": {
+      "schema": { "$ref": "#/entities/WaitlistEntry" },
+      "description": "Public waitlist entries readable only by admins."
+    },
+    "/communityCircles/{circleId}": {
+      "schema": { "$ref": "#/entities/CommunityCircle" },
+      "description": "Shared-interest non-dating community circles created and joined by verified members."
+    },
+    "/communityCircles/{circleId}/members/{userId}": {
+      "schema": { "$ref": "#/entities/CommunityMember" },
+      "description": "Verified members who have joined a community circle."
+    },
+    "/communityCircles/{circleId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/CommunityMessage" },
+      "description": "Group messages and activity pings scoped to joined members of the parent circle."
+    }
+  }
+}

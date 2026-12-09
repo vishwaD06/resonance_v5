@@ -1,0 +1,6 @@
+{
+  "name": "Wavelength",
+  "description": "AI-driven curated matchmaking with conversational onboarding, vector + LLM compatibility matching, private chat, and date concierge.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

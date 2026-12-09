@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cabinet Grotesk", "Plus Jakarta Sans", sans-serif;
+  --font-sans: "Satoshi", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-nb-yellow: #ffe17c;
+  --color-nb-charcoal: #171e19;
+  --color-nb-sage: #b7c6c2;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-weight: 500;
+    background-color: #ffe17c;
+    color: #000000;
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.nb-dot-bg {
+  background-color: #ffe17c;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.1) 1.5px, transparent 1.5px);
+  background-size: 32px 32px;
+}
+
+.nb-shadow-sm {
+  box-shadow: 4px 4px 0px 0px #000000;
+}
+
+.nb-shadow-lg {
+  box-shadow: 8px 8px 0px 0px #000000;
+}
+
+.nb-shadow-xl {
+  box-shadow: 12px 12px 0px 0px #000000;
+}
+
+.nb-btn-primary {
+  background-color: #000000;
+  color: #ffffff;
+  border: 2px solid #000000;
+  border-radius: 0.75rem;
+  box-shadow: 8px 8px 0px 0px #000000;
+  transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.nb-btn-primary:hover:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: 4px 4px 0px 0px #000000;
+}
+
+.nb-btn-primary:disabled {
+  background-color: #272727;
+  color: #b7c6c2;
+  border-color: #000000;
+  transform: translate(4px, 4px);
+  box-shadow: 4px 4px 0px 0px #000000;
+  cursor: not-allowed;
+}
+
+.nb-btn-secondary {
+  background-color: #ffffff;
+  color: #000000;
+  border: 2px solid #000000;
+  border-radius: 0.75rem;
+  box-shadow: 4px 4px 0px 0px #000000;
+  transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.nb-btn-secondary:hover:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: 0px 0px 0px 0px #000000;
+}
+
+.nb-btn-secondary:disabled {
+  background-color: #f4f4f5;
+  color: #52525b;
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px 0px #000000;
+  cursor: not-allowed;
+}
+
+.nb-btn-yellow {
+  background-color: #ffe17c;
+  color: #000000;
+  border: 2px solid #000000;
+  border-radius: 0.75rem;
+  box-shadow: 4px 4px 0px 0px #000000;
+  transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.nb-btn-yellow:hover:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: 0px 0px 0px 0px #000000;
+}
+
+.nb-btn-yellow:disabled {
+  background-color: #f3e2a5;
+  color: #52525b;
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px 0px #000000;
+  cursor: not-allowed;
+}
+
+.nb-stroke-word {
+  -webkit-text-stroke: 2px #000000;
+  color: transparent;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
